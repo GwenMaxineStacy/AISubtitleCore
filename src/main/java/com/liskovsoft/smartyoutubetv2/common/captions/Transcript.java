@@ -114,7 +114,7 @@ final class Transcript {
             answer.setText("…");
             TextService.read(scope,key,hit -> {
                 if (hit!=null) { render(answer,hit); return; }
-                TextService.request(scope,1,prompt,data,0,partial -> render(answer,partial),(code,value) -> {
+                TextService.request(scope,1,prompt,data,data.length(),partial -> render(answer,partial),(code,value) -> {
                     if (value==null) answer.setText(label("Failed · ","生成失败 · ")+code);
                     else {
                         TextService.store(key,value);

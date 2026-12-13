@@ -58,7 +58,10 @@ final class TranslationSession {
             if (hit!=null) {
                 summary = hit;
                 done.run();
-            } else TextService.request(scope,2,task,title+"\n"+description+"\n"+transcript,0,null,(status,value) -> {
+                return;
+            }
+            String data=title+"\n"+description+"\n"+transcript;
+            TextService.request(scope,2,task,data,data.length(),null,(status,value) -> {
                 if (value!=null) {
                     summary=value;
                     TextService.store(key,value);

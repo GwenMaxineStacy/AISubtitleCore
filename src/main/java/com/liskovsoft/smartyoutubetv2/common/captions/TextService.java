@@ -108,7 +108,7 @@ public final class TextService {
                 return;
             }
             if (hit!=null) storage.execute(() -> cache.remove(id));
-            request(scope,priority,prompt,data,0,null,(code,value) -> {
+            request(scope,priority,prompt,data,data.length(),null,(code,value) -> {
                 if (value!=null && check.valid(value)) {
                     store(id,value);
                     result.done(value);
@@ -201,6 +201,7 @@ public final class TextService {
                 String token = prefs.getString("key","");
                 if (!token.isEmpty()) request.header("Authorization","Bearer "+token);
                 int timeout = RequestPolicy.timeout(prefs.getInt("timeout",20),characters);
+                if (CaptionSettings.debug) android.util.Log.d("CaptionFlow","Request timeoutMs="+timeout+" attempt="+(attempts+1));
                 call = client.newBuilder().readTimeout(timeout,TimeUnit.MILLISECONDS).callTimeout(timeout,TimeUnit.MILLISECONDS)
                         .build().newCall(request.build());
                 call.enqueue(this);
@@ -260,6 +261,7 @@ public final class TextService {
                 if (jobs.get(key)!=this) return;
                 call = null;
                 status = code;
+                if (CaptionSettings.debug) android.util.Log.d("CaptionFlow","Response status="+code);
                 long now = SystemClock.uptimeMillis();
                 if (RequestPolicy.permanent(code)) blocked = code;
                 if (code==429 && limits++<8 && policy.limit(now,retryAfter)) {
