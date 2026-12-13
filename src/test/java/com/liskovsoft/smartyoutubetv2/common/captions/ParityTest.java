@@ -199,6 +199,31 @@ public class ParityTest {
         assertEquals("c",track.get(2).text);
     }
 
+    @Test public void restoreTimedFragmentsForOversizedAiCue() {
+        List<Cue> source=new ArrayList<>();
+        String fragment="one two three four five six seven eight nine ten eleven";
+        for (int index=0;index<7;index++) source.add(new Cue(index*4000,index*4000+4000,fragment));
+        source.add(new Cue(28976,32000,fragment));
+        List<Cue> response=Arrays.asList(new Cue(0,28000,String.join(" ",Collections.nCopies(7,fragment))),
+                new Cue(28976,32000,fragment+"!"));
+        List<Cue> output=new Segmentation("en").optimizeResponse(source,response);
+        assertEquals(8,output.size());
+        assertEquals(24000,output.get(6).start);
+        assertTrue(output.get(7).text.endsWith("!"));
+        assertTrue(Segmentation.retainsWords(source,output));
+        assertTrue(Segmentation.covers(source,output));
+    }
+
+    @Test public void misalignedLongCueFallsBackWithoutDuplicatingWords() {
+        String fragment="这里是第一行原文字幕用来检查中文长度";
+        List<Cue> source=Arrays.asList(new Cue(0,3000,fragment),new Cue(3000,6000,fragment));
+        List<Cue> output=new Segmentation("zh").optimizeResponse(source,
+                Arrays.asList(new Cue(0,5000,fragment+fragment.substring(0,16)),new Cue(5000,6000,fragment.substring(16))));
+        assertEquals(2,output.size());
+        assertEquals(3000,output.get(1).start);
+        assertTrue(Segmentation.retainsWords(source,output));
+    }
+
     @Test public void localBreaks() {
         Segmentation segment=new Segmentation("zh");
         List<Cue> output=segment.optimize(Arrays.asList(new Cue(0,500,"我"),new Cue(500,1000,"来了"),new Cue(2001,3000,"好")));

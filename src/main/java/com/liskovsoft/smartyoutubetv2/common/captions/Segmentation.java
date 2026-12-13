@@ -59,6 +59,26 @@ final class Segmentation {
         return result;
     }
 
+    List<Cue> optimizeResponse(List<Cue> source, List<Cue> response) {
+        List<Cue> repaired = new ArrayList<>();
+        int cursor = 0;
+        for (Cue line : response) {
+            if (size(line.text) <= (characters ? 30 : 20)) {
+                repaired.add(line);
+                continue;
+            }
+            while (cursor < source.size() && source.get(cursor).end <= line.start) cursor++;
+            int start = cursor;
+            while (cursor < source.size() && source.get(cursor).start < line.end) cursor++;
+            List<Cue> original = source.subList(start,cursor);
+            if (original.isEmpty() || original.get(0).start < line.start
+                    || original.get(original.size()-1).end > line.end
+                    || !retainsWords(original,Collections.singletonList(line))) return optimize(source);
+            repaired.addAll(original);
+        }
+        return optimize(repaired);
+    }
+
     List<Cue> optimize(List<Cue> lines) {
         List<Cue> parts = pass(lines,false);
         int oversized = 0;

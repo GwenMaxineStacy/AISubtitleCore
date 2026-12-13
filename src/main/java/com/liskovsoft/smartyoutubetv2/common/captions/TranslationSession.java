@@ -86,7 +86,7 @@ final class TranslationSession {
             List<Cue> output = Segmentation.parse(value);
             return Segmentation.covers(chunk,output) && Segmentation.retainsWords(chunk,output);
         },value -> {
-            List<Cue> result = optimizer.optimize(value==null ? chunk : Segmentation.parse(value));
+            List<Cue> result = value==null ? optimizer.optimize(chunk) : optimizer.optimizeResponse(chunk,Segmentation.parse(value));
             if (CaptionSettings.debug) android.util.Log.d("CaptionFlow",(value==null ? "Local" : "AI")+" segmentation "+chunk.size()+" -> "+result.size());
             callback.done(result,value==null);
         });
