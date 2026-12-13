@@ -38,7 +38,8 @@ final class TranslationSession {
 
     void metadata(Video video) {
         if (video==null) return;
-        if (video.title!=null) title=video.title.toString();
+        String fullTitle=video.getTitleFull();
+        if (fullTitle!=null) title=fullTitle;
         if (video.description!=null) description=video.description.toString();
     }
 
@@ -53,14 +54,14 @@ final class TranslationSession {
             return;
         }
         String task = "In "+target+", give a short context note for a subtitle translator. Identify the topic, names, speakers and ambiguous terms in 100 words.";
-        String key = TextService.key("summary",task,identity);
+        String data=title+"\n"+description+"\n"+transcript;
+        String key = TextService.key("summary",task,data);
         TextService.read(scope,key,hit -> {
             if (hit!=null) {
                 summary = hit;
                 done.run();
                 return;
             }
-            String data=title+"\n"+description+"\n"+transcript;
             TextService.request(scope,2,task,data,data.length(),null,(status,value) -> {
                 if (value!=null) {
                     summary=value;

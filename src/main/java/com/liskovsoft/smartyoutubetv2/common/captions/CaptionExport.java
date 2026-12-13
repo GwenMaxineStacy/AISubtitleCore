@@ -206,6 +206,7 @@ final class CaptionExport {
                     android.content.ContentResolver resolver=app.getContentResolver();
                     android.content.ContentValues values=new android.content.ContentValues();
                     values.put("_display_name",name);
+                    values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS+"/");
                     values.put("mime_type",mime);
                     values.put("is_pending",1);
                     android.net.Uri uri=resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
@@ -222,7 +223,10 @@ final class CaptionExport {
                         resolver.delete(uri,null,null);
                         throw failure;
                     }
-                    path="Download/"+name;
+                    path=android.os.Environment.DIRECTORY_DOWNLOADS+"/"+name;
+                    try (android.database.Cursor row=resolver.query(uri,new String[]{"_display_name"},null,null,null)) {
+                        if (row!=null && row.moveToFirst()) path=android.os.Environment.DIRECTORY_DOWNLOADS+"/"+row.getString(0);
+                    } catch (RuntimeException ignored) {}
                 } else {
                     File directory=app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
                     if (directory==null) directory=app.getFilesDir();
