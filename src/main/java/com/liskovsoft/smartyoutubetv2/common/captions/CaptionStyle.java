@@ -16,8 +16,8 @@ import static com.liskovsoft.smartyoutubetv2.common.captions.CaptionSettings.*;
 final class CaptionStyle {
     static final String[] FONTS={"system","Roboto","Noto Sans","Noto Serif","monospace"};
     final Line original=new Line("original"), translation=new Line("translation");
-    int opacity=prefs.getInt("boxOpacity",75);
-    float offset=prefs.getFloat("offset",10);
+    int opacity=prefs.getInt("boxOpacity",0);
+    float offset=prefs.getFloat("offset",0);
     boolean top=prefs.getBoolean("top",false);
     boolean below=prefs.getBoolean("below",false);
     boolean hide=prefs.getBoolean("hide",false);
@@ -63,6 +63,26 @@ final class CaptionStyle {
             setBackground(null);
         }
         protected void onDraw(Canvas canvas) {
+            Layout textLayout=getLayout();
+            if (textLayout!=null) {
+                TextPaint paint=getPaint();
+                int color=paint.getColor();
+                Paint.Style style=paint.getStyle();
+                Paint.Join join=paint.getStrokeJoin();
+                float width=paint.getStrokeWidth();
+                canvas.save();
+                canvas.translate(getCompoundPaddingLeft(),getTotalPaddingTop());
+                paint.setColor(Color.BLACK);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setStrokeWidth(Math.max(2f,getTextSize()*0.12f));
+                textLayout.draw(canvas);
+                canvas.restore();
+                paint.setColor(color);
+                paint.setStyle(style);
+                paint.setStrokeJoin(join);
+                paint.setStrokeWidth(width);
+            }
             super.onDraw(canvas);
             Layout layout=getLayout();
             if (!dashed || layout==null) return;
@@ -191,7 +211,7 @@ final class CaptionStyle {
             }
         });
         reset.add(() -> edge.setSelection(0));
-        SeekBar margin=slider(panel,label("Distance from edge (%)","距离边缘 (%)"),0,100,Math.round(draft.offset),10,reset,
+        SeekBar margin=slider(panel,label("Distance from edge (%)","距离边缘 (%)"),0,100,Math.round(draft.offset),0,reset,
                 value -> { draft.offset=value; place.run(); });
         screen.setOnTouchListener((view,event) -> {
             if (event.getActionMasked()==MotionEvent.ACTION_CANCEL) return true;
@@ -215,7 +235,7 @@ final class CaptionStyle {
         reset.add(() -> { order.setChecked(false); hide.setChecked(false); });
         Transcript.button(panel,label("Reset style and position","重置样式和位置"),() -> {
             for (Runnable action : reset) action.run();
-            draft.offset=10;
+            draft.offset=0;
             draft.top=false;
             refresh.run();
         });
@@ -237,7 +257,7 @@ final class CaptionStyle {
                 refresh.run();
             });
         }
-        slider(panel,label("Background (%)","黑色背景不透明度 (%)"),0,100,draft.opacity,75,reset,value -> { draft.opacity=value; refresh.run(); });
+        slider(panel,label("Background (%)","黑色背景不透明度 (%)"),0,100,draft.opacity,0,reset,value -> { draft.opacity=value; refresh.run(); });
         EditText effects=input(panel,label("Custom effects","自定义效果，可组合"),draft.custom,true);
         reset.add(() -> effects.setText(""));
         watch(effects,value -> { effects(value); draft.custom=value; refresh.run(); });
@@ -252,12 +272,10 @@ final class CaptionStyle {
                 effects.setText(TextUtils.join("\n",current));
             });
         }
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(panel.getContext()).setTitle(title()).setView(content)
-                .setPositiveButton(android.R.string.ok,null).setNegativeButton(android.R.string.cancel,null).show();
-        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+        Save save=() -> {
             for (int index=0; index<panel.getChildCount(); index++) {
                 View item=panel.getChildAt(index);
-                if (item instanceof EditText && ((EditText)item).getError()!=null) { item.requestFocus(); return; }
+                if (item instanceof EditText && ((EditText)item).getError()!=null) { item.requestFocus(); return false; }
             }
             SharedPreferences.Editor editor=prefs.edit();
             draft.original.save(editor);
@@ -266,7 +284,16 @@ final class CaptionStyle {
                     .putBoolean("below",draft.below).putBoolean("hide",draft.hide)
                     .putFloat("offset",draft.offset).putString("customStyle",draft.custom).apply();
             CaptionOverlay.restyle();
-            dialog.dismiss();
+            return true;
+        };
+        if (context instanceof CaptionActivity) {
+            ((CaptionActivity)context).page(title(),content,save);
+            return;
+        }
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(panel.getContext()).setTitle(title()).setView(content)
+                .setPositiveButton(android.R.string.ok,null).setNegativeButton(android.R.string.cancel,null).show();
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (save.apply()) dialog.dismiss();
         });
     }
 

@@ -12,20 +12,21 @@ final class CaptionEditors {
     interface Save { boolean apply(); }
 
     static LinearLayout panel(Context context) {
-        LinearLayout layout=new LinearLayout(new AlertDialog.Builder(context).getContext());
+        LinearLayout layout=new LinearLayout(context instanceof CaptionActivity ? context : new AlertDialog.Builder(context).getContext());
         layout.setOrientation(LinearLayout.VERTICAL);
         int padding=Math.round(16*context.getResources().getDisplayMetrics().density);
         layout.setPadding(padding,padding,padding,padding);
         return layout;
     }
 
-    static AlertDialog show(LinearLayout layout,String title,Save save) {
+    static Runnable show(LinearLayout layout,String title,Save save) {
         ScrollView scroll=new ScrollView(layout.getContext());
         scroll.addView(layout);
+        if (layout.getContext() instanceof CaptionActivity) return ((CaptionActivity)layout.getContext()).page(title,scroll,save);
         AlertDialog dialog=new AlertDialog.Builder(layout.getContext()).setTitle(title).setView(scroll)
                 .setPositiveButton(android.R.string.ok,null).setNegativeButton(android.R.string.cancel,null).show();
         dialog.getButton(-1).setOnClickListener(view -> { if (save.apply()) dialog.dismiss(); });
-        return dialog;
+        return dialog::dismiss;
     }
 
     static EditText input(LinearLayout panel,String name,String value,boolean multiline) {
@@ -142,7 +143,7 @@ final class CaptionEditors {
         exact.setText(label("Case sensitive","区分大小写"));
         exact.setChecked(item.exact);
         layout.addView(exact);
-        AlertDialog dialog=show(layout,label("Edit term","编辑术语"),() -> {
+        Runnable close=show(layout,label("Edit term","编辑术语"),() -> {
             if (value(source).isEmpty() || value(target).isEmpty()) {
                 (value(source).isEmpty() ? source : target).setError(label("Required","必填"));
                 return false;
@@ -156,7 +157,7 @@ final class CaptionEditors {
             refresh.run();
             return true;
         });
-        if (existing!=null) button(layout,label("Remove","删除"),() -> { entries.remove(item); refresh.run(); dialog.dismiss(); });
+        if (existing!=null) button(layout,label("Remove","删除"),() -> { entries.remove(item); refresh.run(); close.run(); });
     }
 
     static void templates(Context context) {

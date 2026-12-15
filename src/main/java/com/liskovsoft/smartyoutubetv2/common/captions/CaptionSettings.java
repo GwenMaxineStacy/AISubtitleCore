@@ -129,7 +129,7 @@ public final class CaptionSettings {
 
     private static void advanced(Context context) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        LinearLayout layout = new LinearLayout(builder.getContext());
+        LinearLayout layout = new LinearLayout(context instanceof CaptionActivity ? context : builder.getContext());
         layout.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(layout.getContext());
         scroll.addView(layout);
@@ -146,8 +146,7 @@ public final class CaptionSettings {
         Transcript.button(layout,label("Glossary and CSV","术语管理与 CSV 导入导出"),() -> CaptionEditors.glossary(context));
         Transcript.button(layout,label("Prompt templates","提示词模板"),() -> CaptionEditors.templates(context));
         Transcript.button(layout,label("Request and batch queues","请求限流与批处理"),() -> CaptionEditors.queue(context));
-        builder.setTitle(label("Translation settings","翻译设置")).setView(scroll)
-                .setNeutralButton(label("Clear cache","清除缓存"),(dialog,which) ->
+        Runnable clear = () ->
                         new AlertDialog.Builder(context).setItems(new String[]{label("Segmentation","仅断句"),label("All","全部缓存")},
                                 (menu,index) -> new AlertDialog.Builder(context).setMessage(label("Clear the selected cache?","确认清除所选缓存？"))
                                         .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(confirm,button) -> {
@@ -156,18 +155,30 @@ public final class CaptionSettings {
                                                 Toast.makeText(context,result==null ? label("Clear failed","清理失败") : label("Cleared","已清理"),Toast.LENGTH_SHORT).show();
                                                 CaptionTranslator.reload();
                                             });
-                                        }).show()).show())
-                .setNegativeButton(android.R.string.cancel,null)
-                .setPositiveButton(android.R.string.ok,(dialog,which) -> {
+                                        }).show()).show();
+        CaptionEditors.Save save = () -> {
                     prefs.edit().putBoolean("context",contextAware.isChecked()).putBoolean("metadata",metadata.isChecked())
                             .putBoolean("recut",recut.isChecked()).putBoolean("hover",hover.isChecked()).apply();
                     CaptionTranslator.reload();
-                }).show();
+                    return true;
+                };
+        String heading = label("Translation settings","翻译设置");
+        if (context instanceof CaptionActivity) {
+            Transcript.button(layout,label("Clear cache","清除缓存"),clear);
+            ((CaptionActivity)context).page(heading,scroll,save);
+        } else {
+            builder.setTitle(heading).setView(scroll)
+                    .setNeutralButton(label("Clear cache","清除缓存"),(dialog,which) -> clear.run())
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(android.R.string.ok,(dialog,which) -> save.apply()).show();
+        }
     }
 
-    private static void show(Context context, boolean first) {
+    static void show(Context context, boolean first) {
+        boolean tv = context instanceof CaptionActivity;
+        if (!tv && CaptionActivity.open(context,first)) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        Context theme = builder.getContext();
+        Context theme = tv ? context : builder.getContext();
         ScrollView scroll = new ScrollView(theme);
         LinearLayout layout = new LinearLayout(theme);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -226,15 +237,7 @@ public final class CaptionSettings {
             layout.addView(strict);
             layout.addView(ipv4);
         }
-        AlertDialog dialog = builder.setTitle(first ? label("Set up subtitles", "首次字幕设置") : title()).setView(scroll)
-                .setNegativeButton(first ? label("Skip", "跳过") : context.getString(android.R.string.cancel),
-                        (ignored, which) -> {
-                            if (first) prefs.edit().putBoolean("introduced", true).apply();
-                        }).setPositiveButton(android.R.string.ok, null).create();
-        if (first) dialog.setOnCancelListener(ignored -> prefs.edit().putBoolean("introduced", true).apply());
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+        CaptionEditors.Save save = () -> {
             String address = base.getText().toString().trim();
             String modelName = model.getText().toString().trim();
             String language = target.getText().toString().trim();
@@ -242,14 +245,14 @@ public final class CaptionSettings {
             if (strict.isChecked() && (prefer.isEmpty() || block.containsAll(prefer))) {
                 Toast.makeText(context, label("Select an unblocked language", "请至少选择一种未屏蔽的偏好语言"),
                         Toast.LENGTH_LONG).show();
-                return;
+                return false;
             }
             boolean needsAI = selected == 0 && punctuate.isChecked();
             if ((selected != 0 && language.isEmpty()) || ((needsAI || !address.isEmpty() || !modelName.isEmpty())
                     && (endpoint(address) == null || modelName.isEmpty()))) {
                 Toast.makeText(context, label("Check HTTPS or private IPv4 HTTP URL, model and language", "请检查 HTTPS 或私有 IPv4 HTTP 地址、模型和目标语言"),
                         Toast.LENGTH_LONG).show();
-                return;
+                return false;
             }
             prefs.edit().putString("base", address).putString("model", modelName)
                     .putBoolean("introduced", true).putBoolean("enabled", enabled.isChecked())
@@ -263,7 +266,23 @@ public final class CaptionSettings {
                 Toast.makeText(context, label("Restart the app to apply network changes", "请完全重启应用以应用网络设置"),
                         Toast.LENGTH_LONG).show();
             }
-            dialog.dismiss();
+            return true;
+        };
+        String heading = first ? label("Set up subtitles", "首次字幕设置") : title();
+        if (tv) {
+            ((CaptionActivity)context).page(heading,scroll,save);
+            return;
+        }
+        AlertDialog dialog = builder.setTitle(heading).setView(scroll)
+                .setNegativeButton(first ? label("Skip", "跳过") : context.getString(android.R.string.cancel),
+                        (ignored, which) -> {
+                            if (first) prefs.edit().putBoolean("introduced", true).apply();
+                        }).setPositiveButton(android.R.string.ok, null).create();
+        if (first) dialog.setOnCancelListener(ignored -> prefs.edit().putBoolean("introduced", true).apply());
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (save.apply()) dialog.dismiss();
         });
     }
 }
