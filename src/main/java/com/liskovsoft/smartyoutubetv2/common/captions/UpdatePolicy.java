@@ -1,70 +1,65 @@
 package com.liskovsoft.smartyoutubetv2.common.captions;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
-import java.util.Iterator;
-import java.util.Set;
+import java.util.*;
 
 final class UpdatePolicy {
     static final String[] SOURCES = {"", "https://ghfast.top/", "https://gh-proxy.com/"};
-    static final String MOBILE = "io.github.aleixrodriala.arc";
-    static final String STABLE = "org.smarttube.stable";
-    static final String BETA = "org.smarttube.beta";
-    final String root;
-    final String manifest;
-    final String channel;
-    final boolean arm64;
+    static final String MOBILE = "io.github.gwenmaxinestacy.dualtube.mobile";
+    static final String STABLE = "io.github.gwenmaxinestacy.dualtube.tv";
+    static final String BETA = STABLE + ".beta";
+    static final int CODE = 114514;
+    static final String ROOT = "https://github.com/GwenMaxineStacy/DualTube/releases/";
+    static final String MANIFEST = ROOT + "latest/download/history.json";
+    private final String app;
+    private final boolean arm64;
 
     UpdatePolicy(String app, boolean arm64) {
+        this.app = app;
         this.arm64 = arm64;
-        if (!MOBILE.equals(app) && !STABLE.equals(app) && !BETA.equals(app)) {
-            throw new IllegalArgumentException("Unsupported channel");
-        }
-        channel = MOBILE.equals(app) ? "newtube" : STABLE.equals(app) ? "smarttube_stable" : "smarttube_beta";
-        root = "https://github.com/GwenMaxineStacy/" + (mobile() ? "newtube" : "SmartTube") + "/releases/";
-        manifest = root + "latest/download/" + channel + (mobile() ? ".json" : "2.json");
     }
 
-    boolean mobile() {
-        return "newtube".equals(channel);
+    static int compare(String left, String right) {
+        String[] first = left.split("\\.");
+        String[] second = right.split("\\.");
+        for (int index = 0; index < 3; index++) {
+            int diff = Integer.parseInt(first[index]) - Integer.parseInt(second[index]);
+            if (diff != 0) return diff;
+        }
+        return 0;
     }
 
     static final class Release {
-        final int code;
+        final String version;
         final String url;
 
-        Release(int code, String url) {
-            this.code = code;
-            this.url = url;
+        Release(String version, String file) {
+            this.version = version;
+            url = ROOT + "download/v" + version + "/" + file + ".apk";
         }
     }
 
-    Release parse(String text) throws Exception {
-        JSONObject json = new JSONObject(text);
-        JSONObject assets = json.getJSONObject("package");
-        String version = null;
-        int highest = 0;
-        Iterator<String> keys = json.keys();
-        while (keys.hasNext()) {
-            String key = keys.next();
-            if (!key.matches("[0-9]+(?:\\.[0-9]+){1,3}")) continue;
-            int code = json.getJSONObject(key).getInt("versionCode");
-            if (code > highest) {
-                highest = code;
-                version = key;
-            }
+    List<Release> parse(String text) throws Exception {
+        JSONArray rows = new JSONArray(text);
+        Map<String, Release> results = new TreeMap<>((left, right) -> compare(right, left));
+        for (int index = 0; index < rows.length(); index++) {
+            JSONObject row = rows.optJSONObject(index);
+            if (row == null) continue;
+            String version = row.optString("versionName");
+            if (!app.equals(row.optString("package")) || !Integer.toString(CODE).equals(row.optString("versionCode")) ||
+                    !version.matches("(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){2}")) continue;
+            String file = app;
+            if (arm64 && MOBILE.equals(app) && row.optBoolean("arm64")) file += ".arm64-v8a";
+            results.put(version, new Release(version, file));
         }
-        if (version == null) throw new IllegalArgumentException("Missing version");
-        boolean split = mobile() && arm64 && assets.has("downloadUrlList_arm64-v8a");
-        String file = mobile() ? "NewTube_" + version + (split ? "_arm64-v8a.apk" : "_universal.apk") : channel + ".apk";
-        String url = root + "download/v" + version + "/" + file;
-        if (!url.equals(assets.getJSONArray(split ? "downloadUrlList_arm64-v8a" : "downloadUrlList").getString(0))) {
-            throw new IllegalArgumentException("Unexpected release URL");
-        }
-        return new Release(highest, url);
+        return new ArrayList<>(results.values());
     }
 
-    static boolean accepts(String app, int installed, Set<?> signers, String candidate, int code, Set<?> signatures, int expected) {
-        return app.equals(candidate) && code > installed && (expected == 0 || code == expected)
-                && !signers.isEmpty() && signers.equals(signatures);
+    static boolean accepts(String app, long installed, Set<?> signers, String candidate, long code,
+                           Set<?> signatures, String current, String version, String selected) {
+        return app.equals(candidate) && code == CODE && installed == CODE && !signers.isEmpty()
+                && signers.equals(signatures) && version != null && !version.equals(current)
+                && (selected == null ? compare(version, current) > 0 : version.equals(selected));
     }
 }
