@@ -58,6 +58,7 @@ public final class AiConfigProvider extends ContentProvider {
             String key = config.getString("key").trim();
             new Handler(Looper.getMainLooper()).post(() -> {
                 android.content.SharedPreferences.Editor editor = settings().edit()
+                        .remove("deviceAiDefaults")
                         .putString("base", base).putString("model", model)
                         .putString("protocol",config.optString("protocol","chat"))
                         .putString("aiHeaders",config.optString("headers","{}"))
@@ -112,6 +113,8 @@ public final class AiConfigProvider extends ContentProvider {
         result.putBoolean("configured", !prefs.getString("model","").isEmpty()
                 && CaptionSettings.serviceBase(prefs.getString("base","")) != null);
         result.putString("protocol",prefs.getString("protocol","chat"));
+        result.putBoolean("deviceAvailable", DeviceAiDefaults.read(getContext()) != null);
+        result.putBoolean("deviceDefaults", prefs.getBoolean("deviceAiDefaults", false));
         return result;
     }
 

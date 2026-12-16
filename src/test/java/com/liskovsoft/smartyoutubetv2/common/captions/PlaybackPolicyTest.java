@@ -45,6 +45,29 @@ public class PlaybackPolicyTest {
         assertEquals(cues.subList(2,3), Timeline.nextChunk(cues, Collections.emptySet(), 60300, 1f));
     }
 
+    @Test public void previewJoinsWordsWithoutCrossingPageEdges() {
+        List<Cue> raw = Arrays.asList(new Cue(0,500,"we"), new Cue(500,1000,"start"),
+                new Cue(59500,60000,"before"), new Cue(60000,60500,"after"), new Cue(60500,61000,"that"));
+        List<Cue> preview = new Segmentation("en").preview(raw);
+        assertEquals(3,preview.size());
+        assertEquals("we start",preview.get(0).text);
+        assertEquals("after that",preview.get(2).text);
+        preview.get(2).translated="之后";
+        Segmentation.replace(preview,raw.subList(0,3),Collections.singletonList(new Cue(0,60000,"We start before.")));
+        assertEquals("之后",preview.get(1).translated);
+        assertEquals("we",raw.get(0).text);
+    }
+
+    @Test public void slowSegmentationAllowsOnlyUpcomingPreviewTranslations() {
+        List<Cue> cues = Arrays.asList(new Cue(0,1000,"past"), new Cue(1000,3000,"current"),
+                new Cue(14000,16000,"next"), new Cue(19000,21000,"later"));
+        java.util.Set<Cue> ready = new java.util.HashSet<>();
+        Timeline.allowPreview(cues,ready,1500,2,1499);
+        assertTrue(ready.isEmpty());
+        Timeline.allowPreview(cues,ready,1500,2,1500);
+        assertEquals(new java.util.HashSet<>(cues.subList(1,3)),ready);
+    }
+
     @Test public void audioPreferences() {
         assertFalse(AudioPolicy.prefer(0,"251-vb","opus",150000,"140","mp4a",120000));
         assertTrue(AudioPolicy.prefer(0,"140","mp4a",130000,"250","opus",64000));

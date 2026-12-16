@@ -109,6 +109,16 @@ final class Segmentation {
         return output;
     }
 
+    List<Cue> preview(List<Cue> source) {
+        List<Cue> result = new ArrayList<>();
+        for (int start=0; start<source.size();) {
+            int end=Timeline.boundary(source,start,60000);
+            result.addAll(optimize(source.subList(start,end)));
+            start=end;
+        }
+        return result;
+    }
+
     static String encode(List<Cue> lines) {
         StringBuilder result = new StringBuilder("[");
         for (Cue line : lines) {

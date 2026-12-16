@@ -23,6 +23,14 @@ final class Timeline {
         }
         return java.util.Collections.emptyList();
     }
+    static void allowPreview(List<Cue> cues, java.util.Set<Cue> ready, long time, float speed, long elapsed) {
+        if (elapsed<1500) return;
+        for (Cue line : cues) {
+            if (line.start>time+8000*speed) break;
+            if (line.end>time) ready.add(line);
+        }
+    }
+
     static final class Cue {
         final long start, end;
         final String text;

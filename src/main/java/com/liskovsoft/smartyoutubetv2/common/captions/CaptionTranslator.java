@@ -101,6 +101,10 @@ public final class CaptionTranslator {
         });
     }
 
+    private static List<Cue> preview(List<Cue> lines) {
+        return preSegmented ? lines : session.optimizer.preview(lines);
+    }
+
     private static void install(int target,int first,List<Cue> lines) {
         List<Cue> next=new ArrayList<>();
         if (session.sameLanguage && !original() || !CaptionSettings.configured() || original() && !prefs.getBoolean("punctuate",false)) {
@@ -112,10 +116,10 @@ public final class CaptionTranslator {
             localFallbacks.retainAll(keep);
             int left=Math.max(first,offset),right=Math.min(first+lines.size(),offset+window.size());
             if (left<right) {
-                next.addAll(lines.subList(0,left-first));
+                next.addAll(preview(lines.subList(0,left-first)));
                 long start=lines.get(left-first).start,end=lines.get(right-first-1).end;
                 for (Cue cue:cues) if (cue.start>=start && cue.start<end) next.add(cue);
-                next.addAll(lines.subList(right-first,lines.size()));
+                next.addAll(preview(lines.subList(right-first,lines.size())));
                 for (Map.Entry<Cue,Long> entry:retry.entrySet()) {
                     if (entry.getValue()==Long.MAX_VALUE && (entry.getKey().start<start || entry.getKey().start>=end)) {
                         cancel();
@@ -124,7 +128,7 @@ public final class CaptionTranslator {
                 }
             } else {
                 if (!window.isEmpty()) cancel();
-                next.addAll(lines);
+                next.addAll(preview(lines));
             }
             Set<Cue> active=new HashSet<>(next);
             ready.retainAll(active);
@@ -139,7 +143,7 @@ public final class CaptionTranslator {
     static String summary = "";
     private static boolean summarizing, splitting, wasPlaying;
     static boolean preSegmented;
-    private static long summaryRetry, resumed;
+    private static long summaryRetry, resumed, splitStarted;
     private static TranslationSession session;
     private static WaitingNotice waiting = new WaitingNotice();
 
@@ -401,7 +405,13 @@ public final class CaptionTranslator {
             float speed = Math.min(4,Math.max(1,player.getSpeed()));
             Video video = player.getVideo();
             session.metadata(video);
-            if (!original() && prefs.getBoolean("context",true) && !summarizing && summary.isEmpty() && now>=summaryRetry) {
+            if (!preSegmented && !splitting) segment(time,speed);
+            if (!original()) {
+                if (splitting) Timeline.allowPreview(cues,ready,time,speed,now-splitStarted);
+                translate(time,speed);
+            }
+            if (!original() && (!splitting || now-splitStarted>=3000) && prefs.getBoolean("context",true)
+                    && !summarizing && summary.isEmpty() && now>=summaryRetry) {
                 summarizing=true;
                 session.summarize(() -> {
                     summary=session.summary;
@@ -409,8 +419,6 @@ public final class CaptionTranslator {
                     summaryRetry=SystemClock.uptimeMillis()+10000;
                 });
             }
-            if (!preSegmented && !splitting) segment(time,speed);
-            if (!original()) translate(time,speed);
         }
         if (!raw.isEmpty() || attached) main.postDelayed(refresh,150);
     }
@@ -419,18 +427,23 @@ public final class CaptionTranslator {
         List<Cue> chunk = Timeline.nextChunk(window,processed,time,speed);
         if (chunk.isEmpty()) return;
         splitting = true;
+        splitStarted = SystemClock.uptimeMillis();
         session.segment(chunk,original() || session.recut,chunk.get(0).start<=time+1000 ? 0 : 2,(output,failed) -> {
             splitting = false;
             if (!window.contains(chunk.get(0))) return;
             processed.addAll(chunk);
             if (failed) localFallbacks.addAll(chunk);
             long start=chunk.get(0).start, end=chunk.get(chunk.size()-1).end;
-            for (Cue line : cues) if (line.end>start && line.start<end) {
-                ready.remove(line);
-                retry.remove(line);
+            if (failed) {
+                for (Cue line : cues) if (line.end>start && line.start<end) ready.add(line);
+            } else {
+                for (Cue line : cues) if (line.end>start && line.start<end) {
+                    ready.remove(line);
+                    retry.remove(line);
+                }
+                ready.addAll(output);
+                Segmentation.replace(cues,chunk,output);
             }
-            ready.addAll(output);
-            Segmentation.replace(cues,chunk,output);
             main.post(refresh);
         });
     }

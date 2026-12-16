@@ -32,6 +32,7 @@ public final class CaptionSettings {
         if (global.getPreferredLanguage() == null) global.setPreferredLanguage("zh_CN");
         if (global.getPreferredCountry() == null) global.setPreferredCountry("US");
         prefs = context.getSharedPreferences("custom_caption_api", Context.MODE_PRIVATE);
+        DeviceAiDefaults.load(context, prefs);
         CueStore.initialize(androidx.core.content.ContextCompat.getNoBackupFilesDir(context));
         TextService.initialize(androidx.core.content.ContextCompat.getNoBackupFilesDir(context),context.getCacheDir());
         debug = (context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
@@ -269,6 +270,7 @@ public final class CaptionSettings {
                 prefs.edit().remove("aiHeaders").apply();
             }
             prefs.edit().putString("protocol",service).putString("base", address).putString("model", modelName)
+                    .remove("deviceAiDefaults")
                     .putBoolean("introduced", true).putBoolean("enabled", enabled.isChecked())
                     .putBoolean("punctuate", punctuate.isChecked()).remove("source")
                     .putStringSet("prefer", prefer).putStringSet("block", block).putBoolean("strict", strict.isChecked())
