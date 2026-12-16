@@ -188,6 +188,42 @@ public class ParityTest {
         assertFalse(Segmentation.retainsWords(input,Segmentation.parse("0 --> 3100\nMorning")));
     }
 
+    @Test public void pauseGroupsKeepContextAndEnforceExactThreshold() {
+        List<Cue> source=Arrays.asList(new Cue(0,300,"Good"),new Cue(1300,1800,"morning"),
+                new Cue(2801,3000,"Yes"),new Cue(12000,12200,"Yes"));
+        assertEquals("[[{\"s\":0,\"e\":300,\"t\":\"Good\"},{\"s\":1300,\"e\":1800,\"t\":\"morning\"}],"
+                +"[{\"s\":2801,\"e\":3000,\"t\":\"Yes\"}],[{\"s\":12000,\"e\":12200,\"t\":\"Yes\"}]]",
+                Segmentation.encodeGroups(source));
+        List<Cue> valid=Segmentation.parse("0 --> 1800\nGood morning.\n2801 --> 3000\nYes!\n12000 --> 12200\nYes!");
+        assertTrue(Segmentation.covers(source,valid));
+        Segmentation optimizer=new Segmentation("en");
+        assertEquals(3,optimizer.optimizeResponse(source,valid).size());
+        assertEquals(3,optimizer.preview(source).size());
+        for (String invalid : Arrays.asList("0 --> 12200\nGood morning. Yes! Yes!",
+                "0 --> 1801\nGood morning.\n2801 --> 3000\nYes!\n12000 --> 12200\nYes!",
+                "0 --> 1800\nGood\n2801 --> 3000\nmorning Yes!\n12000 --> 12200\nYes!",
+                "0 --> 1800\nGood morning.\n12000 --> 12200\nYes! Yes!")) {
+            List<Cue> bad=Segmentation.parse(invalid);
+            assertTrue(Segmentation.retainsWords(source,bad));
+            assertFalse(Segmentation.covers(source,bad));
+            List<Cue> fallback=optimizer.optimizeResponse(source,bad);
+            assertTrue(Segmentation.covers(source,fallback));
+            assertEquals(1800,fallback.get(0).end);
+            assertEquals(12000,fallback.get(2).start);
+        }
+    }
+
+    @Test public void repeatedLyricsAndRollingSeparatorsPreserveSilence() {
+        SourceTrack repeated=track(event(5,0,"side")+","+event(3,0,"again")+","+event(3,4000,"again"));
+        assertEquals(2,repeated.lines.size());
+        assertEquals(100,repeated.lines.get(0).end);
+        SourceTrack rolling=track("{\"tStartMs\":0,\"dDurationMs\":6000,\"segs\":[{\"utf8\":\"first\"}]},"
+                +"{\"aAppend\":1,\"wWinId\":1,\"tStartMs\":500,\"dDurationMs\":4500,\"segs\":[{\"utf8\":\"\\n\"}]},"
+                +event(1,5000,"second"));
+        assertEquals(2,rolling.lines.size());
+        assertEquals(500,rolling.lines.get(0).end);
+    }
+
     @Test public void coverageAndOverlap() {
         List<Cue> source=Collections.singletonList(new Cue(0,10000,"source"));
         assertFalse(Segmentation.covers(source,Segmentation.parse("0 --> 2000\nA\n6000 --> 10000\nB")));

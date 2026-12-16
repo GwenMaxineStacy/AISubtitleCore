@@ -313,7 +313,8 @@ final class SourceTrack {
             for (Event event : events) {
                 if ((!animated && event.position!=primary) || event.text.isEmpty()) continue;
                 Cue last=lines.isEmpty() ? null : lines.get(lines.size()-1);
-                if (last!=null && last.text.equals(event.text)) lines.set(lines.size()-1,new Cue(last.start,event.end,last.text));
+                if (last!=null && event.start-last.end<=Segmentation.PAUSE_MS && last.text.equals(event.text))
+                    lines.set(lines.size()-1,new Cue(last.start,event.end,last.text));
                 else add(lines,new Cue(event.start,event.end,event.text));
             }
         } else {
@@ -330,7 +331,7 @@ final class SourceTrack {
             String value=event.normalized;
             if (value.isEmpty()) continue;
             Cue last=result.isEmpty() ? null : result.get(result.size()-1);
-            if (last!=null && event.start-previous<=1200 && family(last.text,value,10)) {
+            if (last!=null && event.start-last.end<=Segmentation.PAUSE_MS && event.start-previous<=1200 && family(last.text,value,10)) {
                 result.set(result.size()-1,new Cue(last.start,event.end,last.text.length()>=value.length() ? last.text : value));
             } else add(result,new Cue(event.start,event.end,value));
             previous=event.start;
@@ -344,14 +345,14 @@ final class SourceTrack {
         boolean split=false;
         boolean compact=language.matches("(zh|ja|yue|th|lo|km|my).*");
         for (Event event : events) {
-            if (rolling && event.separator) {
-                end=event.end;
+            if (event.separator && event.words.isEmpty()) {
+                if (event.start>start && event.start<end) end=event.start;
                 continue;
             }
             for (int index=0; index<event.words.size(); index++) {
                 String word=event.words.get(index);
                 long offset=event.offsets.get(index);
-                if (split) {
+                if (split || (buffer.length()>0 && offset-end>Segmentation.PAUSE_MS)) {
                     add(lines,new Cue(start,end,buffer.toString().trim()));
                     buffer.setLength(0);
                 }

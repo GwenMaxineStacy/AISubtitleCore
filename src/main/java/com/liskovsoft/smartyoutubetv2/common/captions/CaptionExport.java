@@ -138,7 +138,7 @@ final class CaptionExport {
     }
 
     private void append(List<Cue> chunk,List<Cue> result) {
-        output.addAll(Segmentation.covers(chunk,result) && Segmentation.retainsWords(chunk,result) ? result : chunk);
+        output.addAll(Segmentation.covers(chunk,result) ? result : chunk);
         cursor=completed=0;
         if (mode==0) flush();
         else translate();

@@ -87,13 +87,14 @@ final class TranslationSession {
         }
         String task = "Reconstruct complete sentences from fragments {s,e,t} in their original language. "
                 +"Use the supplied absolute millisecond start and end times, without overlap. Preserve every word in order. "
-                +"Add punctuation, never translate. Aim for 15 words or 30 CJK characters. Split at pauses over 1000 ms. "
+                +"Add punctuation, never translate. Aim for 15 words or 30 CJK characters. "
+                +"Input is an array of fragment arrays separated by pauses over "+Segmentation.PAUSE_MS+" ms. "
+                +"Use all groups for context but keep each cue entirely inside one group. "
+                +"Keep even brief or repeated speech in separate groups. Never extend a cue into the silence. "
                 +"Output ONLY blocks separated by blank lines using two lines each: integer milliseconds then original text. Example:\n"
                 +"1230 --> 3870\nThis is a sentence.\n\n3870 --> 5910\nThis is another.\n"+segmentPrompt;
-        TextService.cached(scope,"segmentation",priority,task,Segmentation.encode(chunk),value -> {
-            List<Cue> output = Segmentation.parse(value);
-            return Segmentation.covers(chunk,output) && Segmentation.retainsWords(chunk,output);
-        },value -> {
+        TextService.cached(scope,"segmentation",priority,task,Segmentation.encodeGroups(chunk),
+                value -> Segmentation.covers(chunk,Segmentation.parse(value)),value -> {
             List<Cue> result = value==null ? optimizer.optimize(chunk) : optimizer.optimizeResponse(chunk,Segmentation.parse(value));
             if (CaptionSettings.debug) android.util.Log.d("CaptionFlow",(value==null ? "Local" : "AI")+" segmentation "+chunk.size()+" -> "+result.size());
             callback.done(result,value==null);

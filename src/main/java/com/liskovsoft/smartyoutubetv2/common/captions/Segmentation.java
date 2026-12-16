@@ -24,8 +24,16 @@ final class Segmentation {
         return characters ? text.length() : text.trim().isEmpty() ? 0 : text.trim().split("\\s+").length;
     }
 
+    static final int PAUSE_MS = 1000;
+
     private boolean boundary(Cue left, Cue right) {
-        return right.start-left.end > 1000 || (!right.text.isEmpty() && "[(♪".indexOf(right.text.charAt(0)) >= 0);
+        return right.start-left.end > PAUSE_MS || (!right.text.isEmpty() && "[(♪".indexOf(right.text.charAt(0)) >= 0);
+    }
+
+    private static int groupEnd(List<Cue> input, int start) {
+        int end=start+1;
+        while (end<input.size() && input.get(end).start-input.get(end-1).end<=PAUSE_MS) end++;
+        return end;
     }
 
     private Cue join(Cue left, Cue right) {
@@ -60,6 +68,7 @@ final class Segmentation {
     }
 
     List<Cue> optimizeResponse(List<Cue> source, List<Cue> response) {
+        if (!covers(source,response)) return optimize(source);
         List<Cue> repaired = new ArrayList<>();
         int cursor = 0;
         for (Cue line : response) {
@@ -76,7 +85,8 @@ final class Segmentation {
                     || !retainsWords(original,Collections.singletonList(line))) return optimize(source);
             repaired.addAll(original);
         }
-        return optimize(repaired);
+        List<Cue> result=optimize(repaired);
+        return covers(source,result) ? result : optimize(source);
     }
 
     List<Cue> optimize(List<Cue> lines) {
@@ -117,6 +127,17 @@ final class Segmentation {
             start=end;
         }
         return result;
+    }
+
+    static String encodeGroups(List<Cue> lines) {
+        StringBuilder groups=new StringBuilder("[");
+        for (int start=0;start<lines.size();) {
+            int end=groupEnd(lines,start);
+            if (start>0) groups.append(',');
+            groups.append(encode(lines.subList(start,end)));
+            start=end;
+        }
+        return groups.append(']').toString();
     }
 
     static String encode(List<Cue> lines) {
@@ -166,22 +187,22 @@ final class Segmentation {
             if (line.start<previous || line.end>last || line.end-line.start<=1) return false;
             previous = line.end;
         }
-        int cursor = 0;
-        for (int index=0; index<input.size(); index++) {
-            long covered = input.get(index).start, end = input.get(index).end;
-            while (index+1<input.size() && input.get(index+1).start-end<=2000)
-                end = Math.max(end,input.get(++index).end);
-            while (cursor<output.size() && output.get(cursor).end<=covered) cursor++;
+        int cursor=0;
+        for (int start=0;start<input.size();) {
+            int limit=groupEnd(input,start);
+            long begin=input.get(start).start, end=input.get(limit-1).end;
+            int from=cursor;
+            long covered=begin;
             while (cursor<output.size() && output.get(cursor).start<end) {
-                Cue span = output.get(cursor);
-                if (span.start-covered>2000) return false;
-                covered = Math.max(covered,span.end);
-                if (covered>=end) break;
-                cursor++;
+                Cue span=output.get(cursor++);
+                if (span.start<begin || span.end>end || span.start-covered>2000) return false;
+                covered=span.end;
             }
-            if (end-covered>2000) return false;
+            if (cursor==from || end-covered>2000
+                    || !retainsWords(input.subList(start,limit),output.subList(from,cursor))) return false;
+            start=limit;
         }
-        return true;
+        return cursor==output.size();
     }
 
     static boolean retainsWords(List<Cue> input, List<Cue> output) {
