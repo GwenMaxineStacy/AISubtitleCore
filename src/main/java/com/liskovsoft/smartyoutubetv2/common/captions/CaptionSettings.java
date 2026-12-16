@@ -23,7 +23,12 @@ import android.widget.Button;
 import okhttp3.HttpUrl;
 
 public final class CaptionSettings {
+    static final boolean DEFAULT_ORIGINAL_PUNCTUATION = true;
     static SharedPreferences prefs;
+
+    static boolean originalPunctuation() {
+        return prefs.getBoolean("punctuate", DEFAULT_ORIGINAL_PUNCTUATION);
+    }
     static boolean debug;
 
     public static void initialize(Context context) {
@@ -215,7 +220,7 @@ public final class CaptionSettings {
         layout.addView(mode);
         CheckBox punctuate = new CheckBox(theme);
         punctuate.setText(label("AI punctuation only (original mode)", "AI 断句（仅原文模式，不翻译）"));
-        punctuate.setChecked(prefs.getBoolean("punctuate", false));
+        punctuate.setChecked(originalPunctuation());
         layout.addView(punctuate);
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int index, long id) {
@@ -258,8 +263,7 @@ public final class CaptionSettings {
                         Toast.LENGTH_LONG).show();
                 return false;
             }
-            boolean needsAI = selected == 0 && punctuate.isChecked();
-            if ((selected != 0 && language.isEmpty()) || ((needsAI || !address.isEmpty() || !modelName.isEmpty())
+            if ((selected != 0 && language.isEmpty()) || ((!address.isEmpty() || !modelName.isEmpty())
                     && (endpoint(address) == null || modelName.isEmpty()))) {
                 Toast.makeText(context, label("Check HTTPS or private IPv4 HTTP URL, model and language", "请检查 HTTPS 或私有 IPv4 HTTP 地址、模型和目标语言"),
                         Toast.LENGTH_LONG).show();

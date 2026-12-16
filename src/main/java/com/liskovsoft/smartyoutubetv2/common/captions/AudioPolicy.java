@@ -64,6 +64,30 @@ public final class AudioPolicy {
         changed();
     }
 
+    private static class JocSupport {
+        static final boolean AVAILABLE = detect();
+
+        private static boolean detect() {
+            if (android.os.Build.VERSION.SDK_INT < 21) return false;
+            try {
+                android.media.MediaCodecList list = new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS);
+                for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                    if (info.isEncoder()) continue;
+                    for (String type : info.getSupportedTypes()) {
+                        if ("audio/eac3-joc".equalsIgnoreCase(type)) return true;
+                    }
+                }
+            } catch (RuntimeException unavailable) {
+                return false;
+            }
+            return false;
+        }
+    }
+
+    public static boolean nativeJoc(String mime, String codec) {
+        return ("audio/eac3-joc".equalsIgnoreCase(mime) || "ec+3".equals(codec)) && JocSupport.AVAILABLE;
+    }
+
     public static boolean boosted(String id) {
         return id!=null && id.contains("-vb");
     }

@@ -12,6 +12,23 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class PlaybackPolicyTest {
+    @Test public void originalPunctuationDefaultsOnAndRespectsSavedChoice() {
+        android.content.SharedPreferences previous = CaptionSettings.prefs;
+        java.util.Map<String,Boolean> values = new java.util.HashMap<>();
+        try {
+            CaptionSettings.prefs = (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[]{android.content.SharedPreferences.class},
+                    (proxy, method, args) -> values.containsKey(args[0]) ? values.get(args[0]) : args[1]);
+            assertTrue(CaptionSettings.originalPunctuation());
+            values.put("punctuate",false);
+            assertFalse(CaptionSettings.originalPunctuation());
+            values.put("punctuate",true);
+            assertTrue(CaptionSettings.originalPunctuation());
+        } finally {
+            CaptionSettings.prefs = previous;
+        }
+    }
+
     @Test public void shellConfigRequiresCompleteService() throws Exception {
         String input = "{\"base\":\"https://example.org/v1\",\"model\":\"test\",\"key\":\"\"}";
         assertEquals("test", AiConfigProvider.parse(input).getString("model"));

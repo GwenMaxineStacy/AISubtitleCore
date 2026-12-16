@@ -319,7 +319,7 @@ final class SourceTrack {
             }
         } else {
             boolean recut=CaptionSettings.prefs==null || (CaptionSettings.prefs.getInt("mode",1)==0
-                    ? CaptionSettings.prefs.getBoolean("punctuate",false) : CaptionSettings.prefs.getBoolean("recut",true));
+                    ? CaptionSettings.originalPunctuation() : CaptionSettings.prefs.getBoolean("recut",true));
             standard(events,scrolling && !recut);
         }
     }

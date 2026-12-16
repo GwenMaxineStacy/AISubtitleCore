@@ -107,7 +107,7 @@ public final class CaptionTranslator {
 
     private static void install(int target,int first,List<Cue> lines) {
         List<Cue> next=new ArrayList<>();
-        if (session.sameLanguage && !original() || !CaptionSettings.configured() || original() && !prefs.getBoolean("punctuate",false)) {
+        if (session.sameLanguage && !original() || !CaptionSettings.configured() || original() && !CaptionSettings.originalPunctuation()) {
             next=preSegmented ? new ArrayList<>(lines) : session.optimizer.optimize(lines);
             if (session.sameLanguage && !original()) for (Cue item:next) item.translated=item.text;
         } else {
@@ -401,7 +401,7 @@ public final class CaptionTranslator {
                     pending || !message.isEmpty(), obscured);
         }
         if (now>=settled && session!=null && !loading && !window.isEmpty() && CaptionSettings.configured() && !TextService.blocked()
-                && (original() ? prefs.getBoolean("punctuate",false) : !session.sameLanguage)) {
+                && (original() ? CaptionSettings.originalPunctuation() : !session.sameLanguage)) {
             float speed = Math.min(4,Math.max(1,player.getSpeed()));
             Video video = player.getVideo();
             session.metadata(video);
