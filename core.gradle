@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 GwenMaxineStacy
+// See LICENSE and the limited section 7 permission in ADDITIONAL-PERMISSIONS.md.
+
 def core = rootProject.file(findProperty('subtitleCoreDir') ?: '../core')
 android.sourceSets.main.java.srcDir(new File(core, 'src/main/java'))
 android.sourceSets.test.java.srcDir(new File(core, 'src/test/java'))

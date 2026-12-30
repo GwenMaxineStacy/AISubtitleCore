@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 GwenMaxineStacy
+// See LICENSE and the limited section 7 permission in ADDITIONAL-PERMISSIONS.md.
+
 package com.liskovsoft.smartyoutubetv2.common.captions;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
